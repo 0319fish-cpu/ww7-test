@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WW7 Unit 1 口說模型測試</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;900&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef8f9,#06202e);--card:light-dark(#fff,#0e3043);--ink:light-dark(#0b2a3c,#e6f4f7);--soft:light-dark(#4f6b7a,#9dbccb);--deep:#0b3d5c;--sea:light-dark(#0f6e8c,#38a9c4);--aqua:#2bb3c0;--line:light-dark(#cfe5ea,#1f4a60);--coral:#ff6b4a;--ok:light-dark(#178a4c,#4ad38a);--bad:light-dark(#c4362a,#ff8a7a);--warn:light-dark(#a86400,#ffc35a);--tint:light-dark(#dff3f5,#0a3a50)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Nunito,"Noto Sans TC",system-ui,sans-serif}
+header{background:var(--deep);color:#fff;padding:16px 18px}
+header h1{margin:0;font-size:22px;font-weight:900}header p{margin:2px 0 0;opacity:.85;font-size:14px}
+main{max-width:860px;margin:auto;padding:16px}
+.card{background:var(--card);border-radius:18px;padding:16px;margin-bottom:14px}
+h2{margin:0 0 10px;font-size:20px}
+button{font:inherit;font-weight:800;border:0;border-radius:14px;min-height:44px;padding:8px 16px;background:var(--tint);color:inherit;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.pri{background:var(--coral);color:#fff}.sea{background:var(--sea);color:#fff}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+label.opt{display:flex;gap:10px;align-items:flex-start;border:2px solid var(--line);border-radius:14px;padding:10px 12px;cursor:pointer;flex:1 1 260px}
+label.opt input{margin-top:5px;width:20px;height:20px}
+.muted{color:var(--soft);font-size:14px}
+.bar{height:14px;background:var(--line);border-radius:99px;overflow:hidden;margin:8px 0}
+.bar i{display:block;height:100%;width:0;background:var(--aqua)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px}
+.stats div{background:var(--tint);border-radius:12px;padding:8px 12px}.stats b{display:block;font-size:22px}
+.big{font-size:clamp(32px,7vw,52px);font-weight:900;text-align:center;margin:8px 0}
+.pic{text-align:center;font-size:80px;line-height:1.1;display:flex;gap:14px;justify-content:center;align-items:center}.flag{width:min(200px,50vw);border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.mic{width:112px;height:112px;border-radius:50%;font-size:46px;background:var(--coral);color:#fff;display:block;margin:10px auto}
+.mic.live{animation:p 1s infinite}@keyframes p{50%{box-shadow:0 0 0 16px color-mix(in srgb,var(--coral) 25%,transparent)}}
+@media(prefers-reduced-motion:reduce){.mic.live{animation:none;outline:6px solid var(--coral)}}
+.meter{height:10px;background:var(--line);border-radius:99px;overflow:hidden;max-width:300px;margin:6px auto}.meter i{display:block;height:100%;width:0;background:var(--ok)}
+.fb{border-radius:14px;padding:10px 14px;margin:10px 0;font-weight:800}
+.fb.ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.fb.tip{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.fb.no{background:color-mix(in srgb,var(--bad) 15%,transparent);color:var(--bad)}
+table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px;border-bottom:1px solid var(--line);text-align:left}
+.hide{display:none!important}
+audio{max-width:100%;height:36px}
+</style>
+</head>
+<body>
+<header><h1>WW7 Unit 1 口說模型測試</h1><p>語音模型下載到平板上，在瀏覽器裡判斷口說，不用登入。</p></header>
+<main>
+<section class="card">
+<h2>1. 選模型並下載</h2>
+<div class="row">
+<label class="opt"><input type="radio" name="m" value="whisper" checked><span><b>Whisper tiny.en（建議）</b><br><span class="muted">模型約 45 MB，加上執行引擎最多約 75 MB。單字很短也聽得出來。</span></span></label>
+<label class="opt"><input type="radio" name="m" value="moonshine"><span><b>Moonshine tiny</b><br><span class="muted">模型約 32 MB，加上執行引擎最多約 61 MB。句子較準，但 1 秒以下的短字可能不穩。</span></span></label>
+</div>
+<div class="row" style="margin-top:12px"><button class="pri" id="dl">下載模型</button><span class="muted" id="cacheNote"></span></div>
+<div class="bar"><i id="pb"></i></div>
+<div id="dlMsg" class="muted">還沒開始</div>
+<div class="stats"><div>已下載<b id="sMB">0 MB</b></div><div>花的時間<b id="sT">—</b></div><div>平均速度<b id="sSpd">—</b></div><div>來源<b id="sSrc">—</b></div></div>
+<p class="muted" id="hist"></p>
+</section>
+
+<section class="card hide" id="testCard">
+<h2>2. 口說測試</h2>
+<div class="row"><button data-set="V4">看字念單字</button><button data-set="V3">看國旗說單字</button><button data-set="S3">念句子・看圖回答</button></div>
+<div id="q" style="margin-top:12px"></div>
+</section>
+
+<section class="card hide" id="sumCard"><h2>3. 結果</h2><div id="sum"></div></section>
+</main>
+<script type="module">
+import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
+env.allowLocalModels=false;
+const MODELS={whisper:{id:'onnx-community/whisper-tiny.en',name:'Whisper tiny.en'},moonshine:{id:'onnx-community/moonshine-tiny-ONNX',name:'Moonshine tiny'}};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+
+/* ---------- Unit 1 口說題目 ---------- */
+function starPts(cx,cy,r,n,inner){let p=[];for(let i=0;i<n*2;i++){const a=Math.PI*i/n-Math.PI/2,rr=i%2?r*inner:r;p.push((cx+rr*Math.cos(a)).toFixed(2)+','+(cy+rr*Math.sin(a)).toFixed(2))}return p.join(' ')}
+const UKG='<rect width="30" height="20" fill="#012169"/><path d="M0,0L30,20M30,0L0,20" stroke="#fff" stroke-width="4"/><path d="M0,0L30,20M30,0L0,20" stroke="#C8102E" stroke-width="1.5"/><path d="M15,0V20M0,10H30" stroke="#fff" stroke-width="6"/><path d="M15,0V20M0,10H30" stroke="#C8102E" stroke-width="3.4"/>';
+function flagSVG(c){let g='';
+ if(c==='fr')g='<rect width="10" height="20" fill="#0055A4"/><rect x="10" width="10" height="20" fill="#fff"/><rect x="20" width="10" height="20" fill="#EF4135"/>';
+ if(c==='jp')g='<rect width="30" height="20" fill="#fff"/><circle cx="15" cy="10" r="6" fill="#BC002D"/>';
+ if(c==='in')g='<rect width="30" height="6.67" fill="#FF9933"/><rect y="6.67" width="30" height="6.67" fill="#fff"/><rect y="13.33" width="30" height="6.67" fill="#138808"/><circle cx="15" cy="10" r="2.6" fill="none" stroke="#000080" stroke-width=".6"/><circle cx="15" cy="10" r=".5" fill="#000080"/>';
+ if(c==='tw')g=`<rect width="30" height="20" fill="#FE0000"/><rect width="15" height="10" fill="#000095"/><polygon points="${starPts(7.5,5,3.8,12,.55)}" fill="#fff"/><circle cx="7.5" cy="5" r="2.15" fill="#000095"/><circle cx="7.5" cy="5" r="1.8" fill="#fff"/>`;
+ if(c==='ca')g='<rect width="30" height="20" fill="#fff"/><rect width="7.5" height="20" fill="#D52B1E"/><rect x="22.5" width="7.5" height="20" fill="#D52B1E"/><polygon fill="#D52B1E" points="15,3 16.2,5.6 17.6,5 17,8.2 19.6,6.6 19.2,8 21,8.4 19.8,10.2 20.5,11.2 16,11 16.3,14.8 13.7,14.8 14,11 9.5,11.2 10.2,10.2 9,8.4 10.8,8 10.4,6.6 13,8.2 12.4,5 13.8,5.6"/>';
+ if(c==='uk')g=UKG;
+ if(c==='us'){g='<rect width="30" height="20" fill="#B22234"/>';for(let i=1;i<13;i+=2)g+=`<rect y="${(i*20/13).toFixed(2)}" width="30" height="${(20/13).toFixed(2)}" fill="#fff"/>`;g+='<rect width="12" height="10.77" fill="#3C3B6E"/>';for(let r=0;r<5;r++)for(let k=0;k<6;k++)g+=`<circle cx="${1+k*2}" cy="${1.1+r*2.1}" r=".42" fill="#fff"/>`}
+ if(c==='au')g=`<rect width="30" height="20" fill="#012169"/><svg width="15" height="10" viewBox="0 0 30 20">${UKG}</svg><polygon points="${starPts(7.5,15,2.6,7,.45)}" fill="#fff"/>`+[[22.5,16.5,1.3],[19.5,8.5,1.3],[22.5,3.5,1.3],[25.8,7.6,1.3],[24.2,10.5,.6]].map(([x,y,r])=>`<polygon points="${starPts(x,y,r,7,.45)}" fill="#fff"/>`).join('');
+ return `<svg viewBox="0 0 30 20" class="flag" role="img" aria-label="國旗">${g}</svg>`}
+const CODE={'Australia':'au','Canada':'ca','France':'fr','India':'in','Japan':'jp','Taiwan':'tw','the UK':'uk','the USA':'us'};
+const FLAG=Object.fromEntries(Object.entries(CODE).map(([k,c])=>[k,flagSVG(c)]));
+
+const WORDS=['Australia','Canada','France','India','Japan','Taiwan','the UK','the USA','from'];
+const READ=["Where are you from?","I'm from Japan.","Is she from the USA?","Yes, she is.","No, he's not. He's from the UK.","Where is Ken from?"];
+const SC=[['🙋','Taiwan','Where are you from?',"I'm from Taiwan."],['👧','France','Where is she from?',"She's from France."],['👦','the USA','Is he from the USA?','Yes, he is.'],['👧','the UK','Is she from India?',"No, she's not. She's from the UK."],['👦','Japan','Is he from Canada?',"No, he's not. He's from Japan."],['🙋','Japan','Where are you from?',"I'm from Japan."]];
+function items(set){
+ if(set==='V4')return shuf(WORDS).concat(shuf(WORDS)).slice(0,10).map(w=>({show:`<div class="big">${esc(w)}</div>`,q:'把這個單字念出來',target:w}));
+ if(set==='V3'){const c=Object.keys(FLAG);return shuf(c).concat(shuf(c)).slice(0,10).map(w=>({show:`<div class="pic">${FLAG[w]}</div>`,q:'這是哪一個國家？用英文說出來',target:w}))}
+ return shuf(READ).slice(0,4).map(s=>({show:`<div class="big" style="font-size:clamp(24px,5vw,36px)">${esc(s)}</div>`,q:'把句子念出來',target:s}))
+  .concat(shuf(SC).map(([p,c,q,a])=>({show:`<div class="pic">${p} ${FLAG[c]}</div><div class="big" style="font-size:24px">${esc(q)}</div>`,ask:q,q:'看圖，用完整的句子回答',target:a})))}
+
+/* ---------- 比對 ---------- */
+function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=Array.from({length:n+1},(_,i)=>i);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
+function norm(s){s=String(s).toLowerCase().replace(/[’‘`]/g,"'").replace(/u\.\s?s\.\s?a\.?/g,'usa').replace(/u\.\s?k\.?/g,'uk').replace(/united states( of america)?/g,'usa').replace(/united kingdom/g,'uk');
+ const m={"i'm":'i am',"he's":'he is',"she's":'she is',"you're":'you are',"they're":'they are',"it's":'it is',"isn't":'is not'};s=s.replace(/[a-z]+'[a-z]+/g,w=>m[w]||w);return s.replace(/[^a-z\s]/g,' ').replace(/\s+/g,' ').trim()}
+function sim(h,t){h=norm(h);t=norm(t);const tw=t.split(' ');
+ if(tw.length<=2){h=h.replace(/^the /,'');t=t.replace(/^the /,'');const hh=h.replace(/ /g,''),tt=t.replace(/ /g,'');let b=1-lev(hh,tt)/Math.max(hh.length,tt.length,1);for(const w of h.split(' '))b=Math.max(b,1-lev(w,tt)/Math.max(w.length,tt.length,1));return b}
+ const hw=h?h.split(' '):[];return 1-lev(hw,tw)/Math.max(hw.length,tw.length,1)}
+
+/* ---------- 示範發音 ---------- */
+function speak(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=.85;const v=speechSynthesis.getVoices().find(v=>/^en[-_]US/i.test(v.lang));if(v)u.voice=v;speechSynthesis.speak(u)}catch(e){}}
+
+/* ---------- 下載模型 ---------- */
+let ASR=null,MODEL=null,DLINFO=null;
+async function cachedBytes(id){try{if(!('caches' in window))return 0;const c=await caches.open('transformers-cache');const ks=await c.keys();return ks.filter(r=>r.url.includes(id)).length}catch(e){return 0}}
+function showHist(){const h=lsGet('ww7:dlhist')||[];$('#hist').textContent=h.length?'這台裝置之前的紀錄：'+h.slice(-4).map(x=>`${x.model} ${x.src} ${x.sec} 秒`).join('；'):''}
+showHist();
+async function refreshCacheNote(){const k=document.querySelector('input[name=m]:checked').value;const n=await cachedBytes(MODELS[k].id);$('#cacheNote').textContent=n?`這台裝置已經存過 ${MODELS[k].name}，再開會很快`:'這台裝置還沒存過這個模型'}
+document.querySelectorAll('input[name=m]').forEach(r=>r.onchange=refreshCacheNote);refreshCacheNote();
+$('#dl').onclick=async()=>{
+ const k=document.querySelector('input[name=m]:checked').value;MODEL=MODELS[k];
+ $('#dl').disabled=true;document.querySelectorAll('input[name=m]').forEach(r=>r.disabled=true);
+ const had=await cachedBytes(MODEL.id);
+ const files={};const t0=performance.now();let lastT=t0;
+ $('#dlMsg').textContent='準備中：下載執行引擎與模型…';$('#sSrc').textContent=had?'裝置快取':'網路下載';
+ const tick=setInterval(()=>{$('#sT').textContent=((performance.now()-t0)/1000).toFixed(1)+' 秒'},200);
+ try{
+  ASR=await pipeline('automatic-speech-recognition',MODEL.id,{dtype:'q8',device:'wasm',progress_callback:p=>{
+   if(p.status==='progress'&&p.file){files[p.file]={l:p.loaded||0,t:p.total||0}}
+   if(p.status==='initiate'&&p.file)$('#dlMsg').textContent='下載中：'+p.file;
+   const l=Object.values(files).reduce((a,f)=>a+f.l,0),t=Object.values(files).reduce((a,f)=>a+f.t,0);
+   if(t){$('#pb').style.width=(l/t*100).toFixed(1)+'%';$('#sMB').textContent=(l/1e6).toFixed(1)+' / '+(t/1e6).toFixed(1)+' MB';const s=(performance.now()-t0)/1000;$('#sSpd').textContent=s>0?(l*8/1e6/s).toFixed(1)+' Mbps':'—'}}});
+  $('#dlMsg').textContent='第一次啟動模型（暖機）…';
+  await ASR(new Float32Array(16000),{max_new_tokens:4});
+  clearInterval(tick);const sec=((performance.now()-t0)/1000).toFixed(1);
+  $('#pb').style.width='100%';$('#sT').textContent=sec+' 秒';
+  $('#dlMsg').textContent=`${MODEL.name} 準備好了，共花 ${sec} 秒（含暖機）。下次開這一頁會直接從這台裝置讀取。`;
+  DLINFO={model:MODEL.name,src:had?'快取':'下載',sec};const h=lsGet('ww7:dlhist')||[];h.push(DLINFO);lsSet('ww7:dlhist',h.slice(-20));showHist();
+  $('#testCard').classList.remove('hide');refreshCacheNote();
+ }catch(e){clearInterval(tick);$('#dlMsg').textContent='下載或啟動失敗：'+(e&&e.message||e);$('#dl').disabled=false;document.querySelectorAll('input[name=m]').forEach(r=>r.disabled=false)}
+};
+
+/* ---------- 錄音：音量偵測 + 自動停止 ---------- */
+let STREAM=null;
+async function getStream(){if(STREAM)return STREAM;STREAM=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:false,channelCount:1}});return STREAM}
+const QUIET=.012,NOISE=.02;
+function record(meterEl,onStopBtn){return new Promise(async(res,rej)=>{
+ let stream;try{stream=await getStream()}catch(e){return rej(e)}
+ const ac=new (window.AudioContext||window.webkitAudioContext)();const src=ac.createMediaStreamSource(stream);const an=ac.createAnalyser();an.fftSize=1024;src.connect(an);
+ const buf=new Float32Array(an.fftSize);const mime=['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m))||'';
+ const mr=new MediaRecorder(stream,mime?{mimeType:mime}:undefined);const chunks=[];mr.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+ let noise=[],peak=0,spoke=false,silentSince=0;const t0=performance.now();let stopped=false;
+ const stop=()=>{if(stopped)return;stopped=true;clearInterval(iv);try{mr.stop()}catch(e){}};
+ onStopBtn(stop);
+ mr.onstop=()=>{ac.close();const nf=noise.length?noise.reduce((a,b)=>a+b,0)/noise.length:0;res({blob:new Blob(chunks,{type:mr.mimeType}),peak,noise:nf,spoke})};
+ mr.start();
+ const iv=setInterval(()=>{an.getFloatTimeDomainData(buf);let s=0;for(const v of buf)s+=v*v;const rms=Math.sqrt(s/buf.length);const t=performance.now()-t0;
+  meterEl.style.width=Math.min(100,rms*600)+'%';
+  if(t<350){noise.push(rms);return}
+  peak=Math.max(peak,rms);
+  if(rms>Math.max(QUIET,(noise.reduce((a,b)=>a+b,0)/Math.max(1,noise.length))*2.5)){spoke=true;silentSince=0}
+  else if(spoke){silentSince=silentSince||t;if(t-silentSince>1100)stop()}
+  if(t>(spoke?8000:5000))stop()},50)})}
+async function toPCM(blob){const ab=await blob.arrayBuffer();const ac=new (window.AudioContext||window.webkitAudioContext)({sampleRate:16000});const au=await ac.decodeAudioData(ab);ac.close();
+ let d=au.getChannelData(0);if(MODEL.id.includes('moonshine')){const pad=new Float32Array(d.length+16000);pad.set(d,8000);d=pad}return d}
+
+/* ---------- 測驗流程（重念規則同正式版） ---------- */
+let R=null;
+document.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{R={set:b.dataset.set,qs:items(b.dataset.set),k:0,res:[]};$('#sumCard').classList.add('hide');showQ()});
+function showQ(){const q=R.qs[R.k];let tries=0;const heard=[];const clips=[];
+ $('#q').innerHTML=`<p class="muted">第 ${R.k+1} / ${R.qs.length} 題</p>${q.show}<p style="text-align:center;font-weight:800">${esc(q.q)}</p>
+ <button class="mic" id="mic" aria-label="按一下開始說">🎤</button><div class="meter"><i id="lv"></i></div><p class="muted" style="text-align:center" id="mt">按麥克風開始說，說完會自動停</p>
+ <div class="row" style="justify-content:center"><button id="model">🔈 聽示範</button>${q.ask?'<button id="ask">🔊 聽問題</button>':''}<span class="muted" id="tr"></span></div><div id="fb"></div>`;
+ $('#model').onclick=()=>speak(q.target);if(q.ask){$('#ask').onclick=()=>speak(q.ask)}
+ let stopFn=null,live=false,busy=false;
+ $('#mic').onclick=async()=>{if(busy)return;if(live){stopFn&&stopFn();return}
+  live=true;$('#mic').classList.add('live');$('#mt').textContent='我在聽…';$('#fb').innerHTML='';
+  let r;try{r=await record($('#lv'),f=>stopFn=f)}catch(e){live=false;$('#mic').classList.remove('live');$('#fb').innerHTML='<div class="fb no">不能使用麥克風。請允許這個網頁使用麥克風。</div>';return}
+  live=false;$('#mic').classList.remove('live');busy=true;$('#mic').disabled=true;$('#mt').textContent='判斷中…';
+  tries++;$('#tr').textContent=`第 ${tries} / 3 次`;clips.push(r.blob);
+  let text='',ms=0,why=null,msg='';
+  if(!r.spoke||r.peak<QUIET){why='quiet';msg='太小聲了，請大聲一點再念一次'}
+  else if(r.noise>NOISE||r.peak<r.noise*3){why='noisy';msg='旁邊有點吵，請靠近平板一點再念一次'}
+  else{const pcm=await toPCM(r.blob);const t0=performance.now();const nw=norm(q.target).split(' ').length;
+   const out=await ASR(pcm,{max_new_tokens:Math.max(8,nw*4)});ms=Math.round(performance.now()-t0);text=(out&&out.text||'').trim()}
+  heard.push(text||'(沒有判斷)');busy=false;$('#mic').disabled=false;$('#mt').textContent='按麥克風開始說，說完會自動停';
+  const thr=norm(q.target).split(' ').length<=2?.8:.75;const s=text?sim(text,q.target):0;
+  const info=text?`<div class="muted">模型聽到：「${esc(text)}」・相似度 ${Math.round(s*100)}%・判斷花 ${ms} ms</div>`:'';
+  if(text&&s>=thr){R.res.push({target:q.target,ok:true,tries,heard,ms});$('#mic').disabled=true;next(`說得很好！🎉${info}`,'ok');return}
+  if(!why){why='diff';msg='先聽一次示範再試試看';speak(q.target)}
+  if(tries>=3){R.res.push({target:q.target,ok:false,tries,heard,ms,why,clip:clips[clips.length-1]});$('#mic').disabled=true;next(`這題先記下來，老師會再聽聽看 👂${info}`,'tip');return}
+  $('#fb').innerHTML=`<div class="fb tip">${msg}${info}</div>`}}
+function next(msg,cls){$('#fb').innerHTML=`<div class="fb ${cls}">${msg}</div><div class="row" style="justify-content:flex-end"><button class="pri" id="nx">${R.k+1<R.qs.length?'下一題 →':'看結果'}</button></div>`;
+ $('#nx').onclick=()=>{R.k++;R.k<R.qs.length?showQ():summary()}}
+function summary(){const c=R.res.filter(x=>x.ok).length,n=R.res.length,ms=R.res.filter(x=>x.ms).map(x=>x.ms);const avg=ms.length?Math.round(ms.reduce((a,b)=>a+b,0)/ms.length):0;
+ $('#q').innerHTML='';$('#sumCard').classList.remove('hide');
+ $('#sum').innerHTML=`<div class="stats"><div>分數<b>${Math.round(c/n*100)}</b></div><div>答對<b>${c} / ${n}</b></div><div>平均判斷時間<b>${avg} ms</b></div><div>模型<b style="font-size:16px">${esc(MODEL.name)}</b></div></div>
+ <h2 style="margin-top:14px">每一題</h2><table><thead><tr><th>目標</th><th>結果</th><th>模型聽到</th><th>錄音</th></tr></thead><tbody>${R.res.map((x,i)=>`<tr><td>${esc(x.target)}</td><td>${x.ok?'✅':'👂 待複核'}（${x.tries} 次）</td><td>${x.heard.map(h=>'「'+esc(h)+'」').join('<br>')}</td><td>${x.clip?`<audio controls data-i="${i}"></audio>`:''}</td></tr>`).join('')}</tbody></table>
+ <p class="muted">念 3 次還沒過的題目會留下最後一次的錄音，老師可以在這裡直接聽。錄音只在這一頁，關掉就沒了。</p>`;
+ document.querySelectorAll('audio[data-i]').forEach(a=>{a.src=URL.createObjectURL(R.res[+a.dataset.i].clip)})}
+</script>
+</body>
+</html>
