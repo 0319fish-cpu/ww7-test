@@ -235,6 +235,8 @@ function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let 
 function norm(s){s=String(s).toLowerCase().replace(/[’‘`]/g,"'").replace(/u\.\s?s\.\s?a\.?/g,'usa').replace(/u\.\s?k\.?/g,'uk').replace(/united states( of america)?/g,'usa').replace(/united kingdom/g,'uk');
  const m={"i'm":'i am',"he's":'he is',"she's":'she is',"you're":'you are',"they're":'they are',"we're":'we are',"it's":'it is',"that's":'that is',"there's":'there is',"isn't":'is not',"aren't":'are not',"what's":'what is'};
  s=s.replace(/[a-z]+'[a-z]+/g,w=>m[w]||w);return s.replace(/[^a-z\s]/g,' ').replace(/\s+/g,' ').trim()}
+/* 單字題（國名、單字、發音）：要完全相符，多唸別的字就不算（老師 12-13 要求）；開頭的 the 可有可無，大小寫、標點不管 */
+function exactOk(heard,target){const f=x=>norm(x).replace(/^the /,'').replace(/ /g,'');const h=f(heard);return !!h&&h===f(target)}
 function sim(heard,target){let h=norm(heard),t=norm(target);const tw=t.split(' ');
  if(tw.length<=2){h=h.replace(/^the /,'');t=t.replace(/^the /,'');const hh=h.replace(/ /g,''),tt=t.replace(/ /g,'');let best=1-lev(hh,tt)/Math.max(hh.length,tt.length,1);
   for(const w of h.split(' '))best=Math.max(best,1-lev(w,tt)/Math.max(w.length,tt.length,1));return best}
@@ -308,8 +310,8 @@ const lines=t=>`<div class="ab">${t.split('\n').map(l=>`<div>${esc(l)}</div>`).j
 /* 單字題 */
 const qFlagPick=w=>({k:w.k,lab:w.en,type:'pick',audio:w.en,auto:1,q:'聽一聽，是哪一個國家？',flags:1,opts:shuf([w,...others(FK,w,3)]).map(o=>({h:flag(o.f),v:o.en})),ans:w.en});
 const qWordPick=w=>({k:w.k,lab:w.en,type:'pick',audio:w.en,auto:1,q:'聽一聽，選出正確的拼字',opts:shuf([w,...others(WK,w,3)]).map(o=>({h:esc(o.en),v:o.en})),ans:w.en});
-const qFlagSay=w=>({k:w.k,lab:w.en,type:'say',show:`<div class="stage-pic">${flag(w.f)}</div>`,q:'這是哪一個國家？用英文說出來',targets:[w.en]});
-const qWordSay=w=>({k:w.k,lab:w.en,type:'say',show:big(w.en),q:'把這個單字念出來',targets:[w.en]});
+const qFlagSay=w=>({k:w.k,lab:w.en,type:'say',show:`<div class="stage-pic">${flag(w.f)}</div>`,q:'這是哪一個國家？用英文說出來',targets:[w.en],exact:true});
+const qWordSay=w=>({k:w.k,lab:w.en,type:'say',show:big(w.en),q:'把這個單字念出來',targets:[w.en],exact:true});
 const qZh=w=>({k:w.k,lab:w.en,type:'type',zh:1,show:big(w.en),q:'寫出它的中文意思',answer:w.zh,check:v=>({ok:[w.zh,...(w.alt||[])].some(a=>zhn(a)===zhn(v))})});
 function spellCheck(w){return v=>{const core=x=>x.trim().replace(/\s+/g,' ').replace(/^the\s+/i,''),a=core(v),t=core(w.en);
  if(a!==t){if(a.toLowerCase()===t.toLowerCase())return{ok:false,why:/^U/.test(t)?`${t} 每個字母都要大寫`:'國名第一個字母要大寫，其他小寫'};return{ok:false}}
@@ -363,7 +365,7 @@ const hl=p=>esc(p.w).replace(p.c,`<span class="ph">${p.c}</span>`);
 /* er、ir、ur 都念 /ɚ/：選項只放正確的一個，其他用不同音的字母組合 */
 const PHD=['ar','or','a','o','u','i','e'];
 const qPhPick=p=>({k:p.k,lab:p.w,type:'pick',audio:p.w,auto:1,show:big(skel(p))+'<p class="muted" style="text-align:center">er、ir、ur 都念 /ɚ/</p>',q:'聽一聽，空格是哪一個字母組合？',opts:shuf([p.c,...shuf(PHD.filter(d=>!p.c.startsWith(d))).slice(0,3)]).map(v=>({h:v,v})),ans:p.c,reveal:p.w});
-const qPhSay=p=>({k:p.k,lab:p.w,type:'say',show:`<div class="big">${hl(p)}</div><p class="muted" style="text-align:center">${esc(p.zh)}・er、ir、ur 都念 /ɚ/</p>`,q:'看字母組合，把單字念出來',targets:[p.w,...['er','ir','ur'].filter(c=>c!==p.c).map(c=>p.w.replace(p.c,c))],shown:p.w});
+const qPhSay=p=>({k:p.k,lab:p.w,type:'say',show:`<div class="big">${hl(p)}</div><p class="muted" style="text-align:center">${esc(p.zh)}・er、ir、ur 都念 /ɚ/</p>`,q:'看字母組合，把單字念出來',targets:[p.w,...['er','ir','ur'].filter(c=>c!==p.c).map(c=>p.w.replace(p.c,c))],shown:p.w,exact:true});
 
 /* 選擇題答案位置平均分配：同一關裡，同樣選項數的題目，答案輪流放在每個位置
    2 個選項：每個位置 40%–60%；3 個選項：每個位置不超過 40%；4 個選項：每個位置不超過約 30% */
@@ -654,7 +656,7 @@ function qSay(qc,q){let unclear=0,wrong=0,demo=false,live=false,settled=false;
   listen(t=>{hd.textContent=t}).then(r=>{live=false;rec.classList.remove('live');rec.textContent='🎤 開始錄音';
    if(['not_granted','not-allowed','service-not-allowed','audio-capture','capability_disabled','none'].includes(r.err)){SR.kind=SR.kind==='dictation'&&NativeR?'native':null;toTeacher('這台平板不能自動聽');return}
    const cand=[r.text,...(r.alts||[])].filter(Boolean);
-   const best=cand.length?Math.max(...cand.flatMap(c=>q.targets.map(t=>sim(c,t)))):0;
+   const best=!cand.length?0:q.exact?(cand.some(c=>q.targets.some(t=>exactOk(c,t)))?1:0):Math.max(...cand.flatMap(c=>q.targets.map(t=>sim(c,t))));
    const tw=Math.max(...q.targets.map(t=>norm(t).split(' ').length));
    const thr=tw<=2?.8:.75;
    if(!r.text||norm(r.text).split(' ').length>tw+4){unclear++;if(unclear>=3){toTeacher('還是聽不清楚');return}say('聽不清楚，請再唸一次','tip');return}
