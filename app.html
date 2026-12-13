@@ -635,7 +635,7 @@ function qOrd(qc,q){let pool=shuf(q.ans.map((w,i)=>({w,i})));let g=0;while(pool.
 function qSay(qc,q){let unclear=0,wrong=0,demo=false,live=false,settled=false;
  const shownAns=q.shown||q.targets[0];
  qc.innerHTML=`${q.show}${q.qaudio?`<div style="text-align:center;margin:6px 0"><button class="sea" data-say="${esc(q.qaudio)}">🔊 聽問題</button></div>`:''}<p class="q">${esc(q.q)}</p>
- <div class="say"><button class="rec" id="rec">🎤 開始錄音</button><div class="heard" id="hd"></div></div>
+ <div class="say"><button class="rec" id="rec">🎤 開始錄音</button><div class="heard" id="hd" hidden aria-hidden="true"></div><!-- 辨識出來的字不給學生看（老師 12-13 要求），只留給老師評分清單 --></div>
  <div id="sfb"></div><div id="tch"></div>
  <div class="demo"><button id="demo">🔈 示範</button><p class="muted">按了「示範」，這一題就不算分，最後要再唸一次。</p></div>`;
  bindPlay(qc);if(q.qaudio)speak(q.qaudio);
