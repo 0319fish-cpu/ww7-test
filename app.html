@@ -43,9 +43,10 @@ h3{font-size:22px;margin:4px 0 12px;font-weight:900}
 .on{background:var(--sea)!important;color:#fff!important}
 .muted{color:var(--soft);font-size:15px}
 .pinbox{font-size:30px;letter-spacing:10px;text-align:center;caret-color:transparent;cursor:pointer}
-.pinbox.on{outline:3px solid var(--coral);outline-offset:2px}
+.pinbox.pon{outline:3px solid var(--coral);outline-offset:2px}
 .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px auto 4px;max-width:340px}
 .pad button{font-size:28px;font-weight:700;min-height:64px;border-radius:16px;touch-action:manipulation}
+.pad button[data-k="del"]{font-size:20px;white-space:nowrap}
 .warnb{background:var(--coral)!important;color:#fff!important}
 .note{background:var(--tint);border-radius:14px;padding:10px 14px;font-size:15px;margin:10px 0}
 .track{margin:18px 0}
@@ -452,7 +453,7 @@ const KN_K='ww7:known',TQ_K='ww7:tqueue';
 const PAD=`<div class="pad">${['1','2','3','4','5','6','7','8','9','del','0','ok'].map(k=>`<button type="button" data-k="${k}"${k==='ok'?' class="pri"':''}>${k==='del'?'⌫ 刪除':k==='ok'?'確定':k}</button>`).join('')}</div>`;
 // 平板上系統鍵盤可能跳不出來，所以密碼一律用畫面上的數字鍵
 function bindPad(form,ids){if(!form)return;let cur=0;const els=ids.map(i=>document.getElementById(i));
- const mark=()=>els.forEach((e,j)=>e.classList.toggle('on',j===cur&&els.length>1||j===cur));
+ const mark=()=>els.forEach((e,j)=>e.classList.toggle('pon',j===cur));
  const submit=()=>{if(form.requestSubmit)form.requestSubmit();else form.dispatchEvent(new Event('submit',{cancelable:true}))};
  const press=k=>{const e=els[cur];if(!e)return;
   if(k==='del'){if(!e.value&&cur>0){cur--;mark();els[cur].value=els[cur].value.slice(0,-1)}else e.value=e.value.slice(0,-1)}
