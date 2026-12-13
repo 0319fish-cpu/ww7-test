@@ -316,7 +316,7 @@ const qZh=w=>({k:w.k,lab:w.en,type:'type',zh:1,show:big(w.en),q:'寫出它的中
 function spellCheck(w){return v=>{const core=x=>x.trim().replace(/\s+/g,' ').replace(/^the\s+/i,''),a=core(v),t=core(w.en);
  if(a!==t){if(a.toLowerCase()===t.toLowerCase())return{ok:false,why:/^U/.test(t)?`${t} 每個字母都要大寫`:'國名第一個字母要大寫，其他小寫'};return{ok:false}}
  if(w.en.startsWith('the')&&!/^the\s/i.test(v.trim()))return{ok:true,hint:'課本寫法是 '+w.en+'，前面有 the 喔'};return{ok:true}}}
-const qSpell=w=>({k:w.k,lab:w.en,type:'type',show:`<div class="stage-pic">${flag(w.f)}</div><p class="q">${esc(w.zh)}・${w.en.split('').map(c=>c===' '?'&nbsp;&nbsp;':'_').join(' ')}</p>`,q:'拼出這個國家的英文（第一個字母要大寫）',answer:w.en,check:spellCheck(w)});
+const qSpell=w=>({k:w.k,lab:w.en,type:'type',show:`<div class="stage-pic">${flag(w.f)}</div><p class="q">${w.en.split('').map(c=>c===' '?'&nbsp;&nbsp;':'_').join(' ')}</p>`,q:'拼出這個國家的英文（第一個字母要大寫）',answer:w.en,check:spellCheck(w)});
 /* 句型題 */
 function qHearFlag(){const s=rnd(SUBJ),c=rnd(FC),t=stName(s,c);return{k:`hf|${s.id}|${c}`,lab:t,type:'pick',audio:t,auto:1,slow:1,q:'聽句子，選出正確的國旗',flags:1,reveal:t,opts:shuf([c,...others(FC,c,3)]).map(f=>({h:flag(f),v:f})),ans:c,gl:t}}
 function qHearAns(kind){const x=scene(kind);return{k:'ha|'+x.k,lab:x.q+' → '+x.a,type:'pick',audio:x.q,auto:1,slow:1,show:pic(x.s,x.c),q:'聽問題，看圖選出正確的回答',reveal:x.q,opts:shuf([x.a,...distract(x)]).map(v=>({h:esc(v),v})),ans:x.a,gl:x.q+' '+x.a}}
