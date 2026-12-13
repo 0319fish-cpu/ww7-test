@@ -1,0 +1,14 @@
+name = "ww7-api"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+
+# 允許呼叫這個後端的網頁來源（學生練習網頁）
+[vars]
+ALLOWED_ORIGINS = "https://0319fish-cpu.github.io"
+
+# 老師在 Cloudflare 後台建立 D1 資料庫後，把它的 database_id 填在這裡。
+# database_id 不是密碼，可以放在 GitHub 上。
+[[d1_databases]]
+binding = "DB"
+database_name = "ww7-scores"
+database_id = "0cfa15d9-6f81-46ec-b7f0-275538c0c8f8"
