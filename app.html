@@ -42,6 +42,10 @@ h3{font-size:22px;margin:4px 0 12px;font-weight:900}
 .seats button,.cls button{font-size:22px;min-height:60px}
 .on{background:var(--sea)!important;color:#fff!important}
 .muted{color:var(--soft);font-size:15px}
+.pinbox{font-size:30px;letter-spacing:10px;text-align:center;caret-color:transparent;cursor:pointer}
+.pinbox.on{outline:3px solid var(--coral);outline-offset:2px}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px auto 4px;max-width:340px}
+.pad button{font-size:28px;font-weight:700;min-height:64px;border-radius:16px;touch-action:manipulation}
 .warnb{background:var(--coral)!important;color:#fff!important}
 .note{background:var(--tint);border-radius:14px;padding:10px 14px;font-size:15px;margin:10px 0}
 .track{margin:18px 0}
@@ -445,6 +449,18 @@ let DB=true,CFG={passMode:'redo',rate:.8,classes:['601','602','603','604','605',
 const AUTH_K='ww7:auth',TOK_K='ww7:tokens',Q_K='ww7:queue',TA_K='ww7:tauth';
 let EXPIRED=false,API_DOWN=false;
 const KN_K='ww7:known',TQ_K='ww7:tqueue';
+const PAD=`<div class="pad">${['1','2','3','4','5','6','7','8','9','del','0','ok'].map(k=>`<button type="button" data-k="${k}"${k==='ok'?' class="pri"':''}>${k==='del'?'⌫ 刪除':k==='ok'?'確定':k}</button>`).join('')}</div>`;
+// 平板上系統鍵盤可能跳不出來，所以密碼一律用畫面上的數字鍵
+function bindPad(form,ids){if(!form)return;let cur=0;const els=ids.map(i=>document.getElementById(i));
+ const mark=()=>els.forEach((e,j)=>e.classList.toggle('on',j===cur&&els.length>1||j===cur));
+ const submit=()=>{if(form.requestSubmit)form.requestSubmit();else form.dispatchEvent(new Event('submit',{cancelable:true}))};
+ const press=k=>{const e=els[cur];if(!e)return;
+  if(k==='del'){if(!e.value&&cur>0){cur--;mark();els[cur].value=els[cur].value.slice(0,-1)}else e.value=e.value.slice(0,-1)}
+  else if(k==='ok')submit();
+  else if(/^\d$/.test(k)&&e.value.length<4){e.value+=k;if(e.value.length===4&&cur<els.length-1){cur++;mark()}}};
+ els.forEach((e,j)=>{e.readOnly=true;e.setAttribute('inputmode','none');e.onclick=()=>{cur=j;mark()}});mark();
+ form.querySelector('.pad').onclick=ev=>{const b=ev.target.closest('button');if(b)press(b.dataset.k)};
+ form.onkeydown=ev=>{if(/^\d$/.test(ev.key)){press(ev.key);ev.preventDefault()}else if(ev.key==='Backspace'){press('del');ev.preventDefault()}else if(ev.key==='Enter'){press('ok');ev.preventDefault()}}}
 async function pinHash(salt,pin){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+':'+pin));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 async function remember(c,s,pin,extra){try{const k=lsGet(KN_K)||{},key=c+'-'+s,old=k[key]||{};const salt=uid();k[key]={...old,...extra,salt,h:await pinHash(salt,pin)};lsSet(KN_K,k)}catch(e){}}
 const use=n=>{try{return window.claude&&window.claude.use?window.claude.use(n):Promise.resolve(null)}catch(e){return Promise.resolve(null)}};
@@ -505,8 +521,8 @@ const nameOf=(c,s)=>{const a=auth();return (CFG.names&&CFG.names[c]&&CFG.names[c
 /* ========== 老師當場評分（同一台平板 20 分鐘內不用再輸入密碼） ========== */
 let TEACH_UNTIL=0;
 function teacherOK(){return new Promise(res=>{if(Date.now()<TEACH_UNTIL)return res(true);
- modal(`<h3>老師評分</h3><form id="tpf"><input id="tpin" type="password" inputmode="numeric" maxlength="4" placeholder="輸入老師評分密碼（4 位數字）"><p class="muted" id="tpe"></p><div class="row"><button class="pri">確定</button><button type="button" id="tpc">取消</button></div></form>`);
- $('#tpin').focus();$('#tpc').onclick=()=>{closeModal();res(false)};
+ modal(`<h3>老師評分</h3><form id="tpf"><input id="tpin" class="pinbox" type="password" readonly inputmode="none" maxlength="4" autocomplete="off" placeholder="老師評分密碼">${PAD}<p class="muted" id="tpe"></p><div class="row"><button class="pri">確定</button><button type="button" id="tpc">取消</button></div></form>`);
+ bindPad($('#tpf'),['tpin']);$('#tpc').onclick=()=>{closeModal();res(false)};
  $('#tpf').onsubmit=async e=>{e.preventDefault();$('#tpe').textContent='確認中…';
   try{await api('/api/me/teacher-check',{method:'POST',body:JSON.stringify({pin:$('#tpin').value.trim()})});TEACH_UNTIL=Date.now()+20*60*1000;closeModal();res(true)}
   catch(err){$('#tpe').textContent=err.status?err.message:'需要網路才能確認老師密碼，可以先按「先做下一題」'}}})}
@@ -525,8 +541,8 @@ function viewLogin(){T.active=false;ME=null;P=null;setHead();
  $('#cls').onclick=e=>{const b=e.target.closest('button');if(!b)return;cls=b.dataset.c;[...$('#cls').children].forEach(x=>x.classList.toggle('on',x===b));drawSeats();$('#pick').textContent=cls+' 班：請點你的座號'};
  seats.onclick=e=>{const b=e.target.closest('button');if(!b)return;confirmMe(cls,b.dataset.s)}}
 function confirmMe(c,s){
- modal(`<h3>${esc(c)} 班 ${esc(s)} 號</h3><form id="lf"><p>請輸入你的 4 位數字密碼<br><span class="muted">第一次登入請輸入 0000</span></p><input id="lpin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 位數字"><p class="muted" id="le"></p><div class="row"><button class="pri">登入</button><button type="button" id="no">不是我</button></div></form>`);
- $('#lpin').focus();$('#no').onclick=closeModal;
+ modal(`<h3>${esc(c)} 班 ${esc(s)} 號</h3><form id="lf"><p>請輸入你的 4 位數字密碼<br><span class="muted">第一次登入請輸入 0000</span></p><input id="lpin" class="pinbox" type="password" readonly inputmode="none" maxlength="4" autocomplete="off" placeholder="點下面的數字">${PAD}<p class="muted" id="le"></p><div class="row"><button class="pri">登入</button><button type="button" id="no">不是我</button></div></form>`);
+ bindPad($('#lf'),['lpin']);$('#no').onclick=closeModal;
  $('#lf').onsubmit=async e=>{e.preventDefault();const pin=$('#lpin').value.trim();if(!/^\d{4}$/.test(pin)){$('#le').textContent='密碼是 4 位數字';return}
   $('#le').textContent='登入中…';let r;
   try{r=await api('/api/login',{method:'POST',body:JSON.stringify({class:c,seat:+s,pin})},'')}catch(err){
@@ -540,8 +556,8 @@ function confirmMe(c,s){
   if(r.must_change_pin){await newPin(c,s);}else await remember(c,s,pin,{sid:r.student_id,token:r.token,name:r.name||''});
   closeModal();app.innerHTML='<p class="muted">讀取你的紀錄…</p>';ME={c,s};lsSet('ww7:me',ME);P=await loadP(c,s);flush();viewMap()}}
 function newPin(c,s){return new Promise(res=>{
- modal(`<h3>請設定你自己的密碼</h3><form id="nf"><p>想一個 4 位數字當密碼，不能是 0000。<br><span class="muted">記不得的話，請老師幫你重設。</span></p><input id="np1" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="新密碼"><input id="np2" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="再輸入一次" style="margin-top:8px"><p class="muted" id="ne"></p><div class="row"><button class="pri">設定</button></div></form>`);
- $('#np1').focus();
+ modal(`<h3>請設定你自己的密碼</h3><form id="nf"><p>想一個 4 位數字當密碼，不能是 0000。<br><span class="muted">記不得的話，請老師幫你重設。</span></p><input id="np1" class="pinbox" type="password" readonly inputmode="none" maxlength="4" autocomplete="off" placeholder="新密碼"><input id="np2" class="pinbox" type="password" readonly inputmode="none" maxlength="4" autocomplete="off" placeholder="再輸入一次" style="margin-top:8px">${PAD}<p class="muted" id="ne"></p><div class="row"><button class="pri">設定</button></div></form>`);
+ bindPad($('#nf'),['np1','np2']);
  $('#nf').onsubmit=async e=>{e.preventDefault();const a=$('#np1').value.trim(),b=$('#np2').value.trim();
   if(!/^\d{4}$/.test(a))return $('#ne').textContent='密碼要是 4 位數字';if(a==='0000')return $('#ne').textContent='不能用 0000';if(a!==b)return $('#ne').textContent='兩次輸入的不一樣';
   $('#ne').textContent='設定中…';try{await api('/api/me/pin',{method:'POST',body:JSON.stringify({new_pin:a})});const u=auth();await remember(c,s,a,{sid:u.student_id,token:u.token,name:u.name||''});res(true)}catch(err){$('#ne').textContent=err.message}}})}
