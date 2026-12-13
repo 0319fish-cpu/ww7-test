@@ -42,7 +42,8 @@ CREATE TABLE IF NOT EXISTS stage_results (
   wrong_items TEXT,            -- JSON 陣列，答錯的題目
   seconds INTEGER,
   done_at TEXT NOT NULL,       -- 平板上做完的時間
-  received_at TEXT NOT NULL DEFAULT (datetime('now'))
+  received_at TEXT NOT NULL DEFAULT (datetime('now')),
+  source TEXT NOT NULL DEFAULT 'student'  -- 'student' 平板上傳；'teacher' 老師手動輸入
 );
 CREATE INDEX IF NOT EXISTS idx_stage_student ON stage_results(student_id, unit, stage);
 
@@ -74,3 +75,18 @@ CREATE TABLE IF NOT EXISTS kk_scores (
   received_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_kk_student ON kk_scores(student_id, level);
+
+-- 練習網頁的整份進度（每位學生每單元一份），讓換平板也接得上
+CREATE TABLE IF NOT EXISTS progress_docs (
+  student_id INTEGER NOT NULL REFERENCES students(id),
+  unit TEXT NOT NULL,
+  doc TEXT NOT NULL,
+  updated INTEGER NOT NULL,
+  PRIMARY KEY (student_id, unit)
+);
+
+-- 老師設定（只有一列）
+CREATE TABLE IF NOT EXISTS app_config (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  json TEXT NOT NULL
+);

@@ -63,7 +63,9 @@ async function route(request, env) {
 
   // ---- 不用登入 ----
   if (m === 'GET' && (p === '' || p === '/setup')) return setupPage(db);
+  if (m === 'GET' && (p === '/health' || p === '/api/health')) return health(db);
   if (m === 'GET' && p === '/api/classes') return listClasses(db);
+  if (m === 'GET' && p === '/api/config') return publicConfig(db);
   if (m === 'POST' && p === '/api/login') return studentLogin(db, await body(request));
   if (m === 'GET' && p === '/api/setup-status') return setupStatus(db);
   if (m === 'POST' && p === '/api/teacher/setup') return teacherSetup(db, await body(request));
@@ -74,6 +76,8 @@ async function route(request, env) {
     const s = await auth(db, request, 'student');
     if (m === 'POST' && p === '/api/me/pin') return changePin(db, s, await body(request));
     if (m === 'GET' && p === '/api/me/progress') return myProgress(db, s);
+    if (m === 'GET' && p === '/api/me/doc') return myDoc(db, s, url.searchParams.get('unit') || 'u1');
+    if (m === 'POST' && p === '/api/me/teacher-check') return teacherCheck(db, await body(request));
     if (m === 'POST' && p === '/api/results') return saveResults(db, s, await body(request));
     if (m === 'GET' && p === '/api/kk/ranking') return kkRanking(db, s.class);
     if (m === 'POST' && p === '/api/me/logout') return logout(db, request);
@@ -90,6 +94,12 @@ async function route(request, env) {
     if (m === 'GET' && p === '/api/teacher/kk') return kkRanking(db, needClass(url), true);
     if (m === 'GET' && p === '/api/teacher/export.csv') return exportCsv(db, needClass(url));
     if (m === 'POST' && p === '/api/teacher/logout') return logout(db, request);
+    if (m === 'GET' && p === '/api/teacher/config') return json(await getConfig(db));
+    if (m === 'POST' && p === '/api/teacher/config') return saveConfig(db, await body(request));
+    if (m === 'GET' && p === '/api/teacher/docs') return teacherDocs(db, url.searchParams.get('unit') || 'u1');
+    if (m === 'POST' && p === '/api/teacher/doc') return teacherSaveDoc(db, await body(request));
+    if (m === 'GET' && p === '/api/teacher/students') return teacherStudents(db);
+    if (m === 'POST' && p === '/api/teacher/manual') return teacherManual(db, await body(request));
   }
 
   throw new HttpError(404, '找不到這個功能');
@@ -153,6 +163,17 @@ async function logout(db, request) {
   return json({ ok: true });
 }
 
+// ---------- 健康檢查：給老師後台和每天早上的自動檢查用 ----------
+async function health(db) {
+  const time = new Date().toISOString();
+  try {
+    const r = await db.prepare('SELECT COUNT(*) AS n FROM teachers').first();
+    return json({ ok: true, db: 'ok', time, version: VERSION, teacher_ready: !!(r && r.n > 0) });
+  } catch (e) {
+    return json({ ok: false, db: 'error', time, version: VERSION }, 503);
+  }
+}
+
 // ---------- 學生 ----------
 
 async function listClasses(db) {
@@ -167,7 +188,12 @@ function isPin(x) { return typeof x === 'string' && /^\d{4}$/.test(x); }
 async function studentLogin(db, b) {
   const seat = Number(b.seat);
   if (typeof b.class !== 'string' || !Number.isInteger(seat) || !isPin(b.pin)) throw new HttpError(400, '請選班級、座號，輸入 4 位數字密碼');
-  const st = await db.prepare("SELECT * FROM students WHERE class = ? AND seat = ?").bind(b.class, seat).first();
+  let st = await db.prepare("SELECT * FROM students WHERE class = ? AND seat = ?").bind(b.class, seat).first();
+  const cfg = await getConfig(db);
+  if (!st && cfg.classes.includes(b.class) && seat >= 1 && seat <= cfg.seats) {
+    await db.prepare("INSERT OR IGNORE INTO students (class, seat) VALUES (?, ?)").bind(b.class, seat).run();
+    st = await db.prepare("SELECT * FROM students WHERE class = ? AND seat = ?").bind(b.class, seat).first();
+  }
   if (!st) throw new HttpError(404, '找不到這個座號，請找老師');
   const now = new Date();
   if (st.locked_until && st.locked_until > now.toISOString()) throw new HttpError(429, `密碼錯太多次，請等 ${LOCK_MINUTES} 分鐘或找老師`);
@@ -181,7 +207,8 @@ async function studentLogin(db, b) {
   }
   await db.prepare("UPDATE students SET failed = 0, locked_until = NULL WHERE id = ?").bind(st.id).run();
   const token = await newSession(db, 'student', st.id, STUDENT_DAYS * 24);
-  return json({ token, student_id: st.id, class: st.class, seat: st.seat, must_change_pin: !st.pin_hash });
+  const name = (cfg.names && cfg.names[st.class] && cfg.names[st.class][st.seat]) || '';
+  return json({ token, student_id: st.id, class: st.class, seat: st.seat, name, must_change_pin: !st.pin_hash });
 }
 
 async function changePin(db, s, b) {
@@ -201,6 +228,7 @@ async function myProgress(db, s) {
   return json({ stages: stages.results, kk: kk.results });
 }
 
+const VERSION = '2026-12-13b';
 function str(x, max = 200) { return typeof x === 'string' ? x.slice(0, max) : null; }
 function int(x) { const n = Number(x); return Number.isFinite(n) ? Math.round(n) : null; }
 
@@ -225,9 +253,21 @@ async function saveResults(db, s, b) {
         int(it.seconds), done));
     } else if (it.type === 'review') {
       if (!str(it.unit, 20) || !str(it.stage, 20) || !str(it.item)) { rejected.push(cid); continue; }
+      const ts = str(it.teacher_score, 20);
       stmts.push(db.prepare(
-        `INSERT OR IGNORE INTO speaking_reviews (client_id, student_id, unit, stage, item, heard, reason, done_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).bind(cid, s.id, str(it.unit, 20), str(it.stage, 20), str(it.item), str(it.heard), str(it.reason, 50), done));
+        `INSERT INTO speaking_reviews (client_id, student_id, unit, stage, item, heard, reason, teacher_score, reviewed_at, done_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? IS NULL THEN NULL ELSE datetime('now') END, ?)
+         ON CONFLICT(client_id) DO UPDATE SET teacher_score = COALESCE(excluded.teacher_score, teacher_score),
+           reviewed_at = COALESCE(excluded.reviewed_at, reviewed_at)
+         WHERE student_id = excluded.student_id`).bind(cid, s.id, str(it.unit, 20), str(it.stage, 20), str(it.item), str(it.heard), str(it.reason, 50), ts, ts, done));
+    } else if (it.type === 'doc') {
+      const unit = str(it.unit, 20), upd = int(it.updated);
+      const doc = it.doc && typeof it.doc === 'object' ? JSON.stringify(it.doc) : null;
+      if (!unit || !upd || !doc || doc.length > 300000) { rejected.push(cid); continue; }
+      stmts.push(db.prepare(
+        `INSERT INTO progress_docs (student_id, unit, doc, updated) VALUES (?, ?, ?, ?)
+         ON CONFLICT(student_id, unit) DO UPDATE SET doc = excluded.doc, updated = excluded.updated
+         WHERE excluded.updated > progress_docs.updated`).bind(s.id, unit, doc, upd));
     } else if (it.type === 'kk') {
       const level = int(it.level), score = int(it.score);
       if (level === null || level < 1 || level > 50 || score === null || score < 0 || score > 100) { rejected.push(cid); continue; }
@@ -339,12 +379,12 @@ function csvCell(v) {
 async function exportCsv(db, cls) {
   const { results } = await db.prepare(
     `SELECT st.class, st.seat, r.unit, r.stage, MAX(r.passed) AS passed, MAX(r.first_try_correct) AS best, MAX(r.total) AS total,
-            COUNT(*) AS tries, MAX(r.done_at) AS last_at
+            COUNT(*) AS tries, MAX(r.done_at) AS last_at, SUM(r.source = 'teacher') AS manual
      FROM stage_results r JOIN students st ON st.id = r.student_id
      WHERE st.class = ? GROUP BY st.id, r.unit, r.stage ORDER BY st.seat, r.unit, r.stage`).bind(cls).all();
-  const head = ['班級', '座號', '單元', '關卡', '過關', '最佳一次答對', '題數', '次數', '最後作答'];
+  const head = ['班級', '座號', '單元', '關卡', '過關', '最佳一次答對', '題數', '次數', '最後作答', '老師手動輸入'];
   const lines = [head.join(',')];
-  for (const r of results) lines.push([r.class, r.seat, r.unit, r.stage, r.passed ? '是' : '否', r.best, r.total, r.tries, r.last_at].map(csvCell).join(','));
+  for (const r of results) lines.push([r.class, r.seat, r.unit, r.stage, r.passed ? '是' : '否', r.best, r.total, r.tries, r.last_at, r.manual ? r.manual + ' 筆' : ''].map(csvCell).join(','));
   return new Response('﻿' + lines.join('\n'), {
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',
@@ -381,4 +421,117 @@ document.getElementById('f').onsubmit = async e => {
 };
 </script>`}`;
   return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+}
+
+// ---------- 設定、整份進度 ----------
+
+const DEFAULT_CONFIG = { passMode: 'redo', rate: 0.8, scorePin: '1234', classes: ['601', '602', '603', '604', '605', '606'], seats: 30, names: {} };
+
+async function getConfig(db) {
+  const r = await db.prepare("SELECT json FROM app_config WHERE id = 1").first();
+  let c = {};
+  try { c = r ? JSON.parse(r.json) : {}; } catch { c = {}; }
+  return { ...DEFAULT_CONFIG, ...c };
+}
+
+// 學生端看得到的設定：不含姓名和老師評分密碼
+async function publicConfig(db) {
+  const c = await getConfig(db);
+  return json({ passMode: c.passMode, rate: c.rate, classes: c.classes, seats: c.seats });
+}
+
+async function saveConfig(db, b) {
+  const old = await getConfig(db);
+  const classes = Array.isArray(b.classes) ? b.classes.map(x => String(x).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 20)).filter(Boolean).slice(0, 30) : old.classes;
+  const names = {};
+  if (b.names && typeof b.names === 'object') for (const c of Object.keys(b.names).slice(0, 30)) {
+    const m = b.names[c]; if (!m || typeof m !== 'object') continue;
+    names[c] = {};
+    for (const k of Object.keys(m).slice(0, 60)) if (/^\d+$/.test(k)) names[c][k] = String(m[k]).slice(0, 30);
+  }
+  const cfg = {
+    passMode: b.passMode === 'first' ? 'first' : 'redo',
+    rate: Math.min(1.2, Math.max(0.5, Number(b.rate) || old.rate)),
+    scorePin: isPin(b.scorePin) ? b.scorePin : old.scorePin,
+    classes: classes.length ? classes : old.classes,
+    seats: Math.min(40, Math.max(10, int(b.seats) || old.seats)),
+    names: b.names ? names : old.names,
+  };
+  await db.prepare("INSERT INTO app_config (id, json) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json").bind(JSON.stringify(cfg)).run();
+  return json({ ok: true, config: cfg });
+}
+
+async function teacherCheck(db, b) {
+  const c = await getConfig(db);
+  if (!isPin(b.pin) || b.pin !== c.scorePin) throw new HttpError(401, '密碼不對');
+  return json({ ok: true });
+}
+
+async function myDoc(db, s, unit) {
+  const r = await db.prepare("SELECT doc, updated FROM progress_docs WHERE student_id = ? AND unit = ?").bind(s.id, unit).first();
+  return json({ doc: r ? JSON.parse(r.doc) : null, updated: r ? r.updated : 0 });
+}
+
+async function teacherDocs(db, unit) {
+  const { results } = await db.prepare(
+    `SELECT st.id AS student_id, st.class, st.seat, d.doc FROM progress_docs d JOIN students st ON st.id = d.student_id WHERE d.unit = ?`).bind(unit).all();
+  return json({ docs: results.map(r => ({ student_id: r.student_id, class: r.class, seat: r.seat, doc: JSON.parse(r.doc) })) });
+}
+
+// 老師在後台改學生進度（例如「讓這關過」）
+async function teacherSaveDoc(db, b) {
+  const id = int(b.student_id), unit = str(b.unit, 20);
+  const doc = b.doc && typeof b.doc === 'object' ? JSON.stringify(b.doc) : null;
+  if (!id || !unit || !doc || doc.length > 300000) throw new HttpError(400, '資料格式不對');
+  const upd = Date.now();
+  const d = JSON.parse(doc); d.updated = upd;
+  await db.prepare(
+    `INSERT INTO progress_docs (student_id, unit, doc, updated) VALUES (?, ?, ?, ?)
+     ON CONFLICT(student_id, unit) DO UPDATE SET doc = excluded.doc, updated = excluded.updated`).bind(id, unit, JSON.stringify(d), upd).run();
+  return json({ ok: true, updated: upd });
+}
+
+async function teacherStudents(db) {
+  const { results } = await db.prepare(
+    "SELECT id, class, seat, pin_hash IS NULL AS default_pin, locked_until FROM students ORDER BY class, seat").all();
+  return json({ students: results });
+}
+
+// 老師手動輸入成績（成績系統連不上、學生成績沒上傳時的備用方式）
+async function teacherManual(db, b) {
+  const items = Array.isArray(b.items) ? b.items.slice(0, 200) : null;
+  if (!items) throw new HttpError(400, '資料格式不對');
+  const cfg = await getConfig(db);
+  const accepted = [], rejected = [];
+  for (const it of items) {
+    const cid = str(it.client_id, 80), cls = str(it.class, 20), seat = int(it.seat), unit = str(it.unit, 20), stage = str(it.stage, 20);
+    const c = int(it.first_try_correct), n = int(it.total);
+    if (!cid || !cls || !unit || !stage || !seat || seat < 1 || seat > 60 || !cfg.classes.includes(cls) ||
+        c == null || n == null || n < 1 || n > 100 || c < 0 || c > n) { rejected.push(cid); continue; }
+    const passed = it.passed ? 1 : 0;
+    const doneAt = str(it.done_at, 40) || new Date().toISOString();
+    const note = str(it.note, 200);
+    await db.prepare('INSERT OR IGNORE INTO students (class, seat) VALUES (?, ?)').bind(cls, seat).run();
+    const st = await db.prepare('SELECT id FROM students WHERE class = ? AND seat = ?').bind(cls, seat).first();
+    const ins = await db.prepare(
+      `INSERT INTO stage_results (client_id, student_id, unit, stage, first_try_correct, total, passed, wrong_items, seconds, done_at, source)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, 'teacher') ON CONFLICT(client_id) DO NOTHING`)
+      .bind(cid, st.id, unit, stage, c, n, passed, JSON.stringify(note ? [note] : []), doneAt).run();
+    if (ins.meta && ins.meta.changes) {
+      // 同時寫進學生的進度，讓老師後台和學生平板都看得到
+      const row = await db.prepare('SELECT doc FROM progress_docs WHERE student_id = ? AND unit = ?').bind(st.id, unit).first();
+      const d = row ? JSON.parse(row.doc) : { id: `${unit}-${cls}-${seat}`, cls, seat, unit, updated: 0, st: {}, log: [] };
+      d.st = d.st || {}; d.log = d.log || [];
+      const r = d.st[stage] || (d.st[stage] = { best: null, tot: null, last: null, n: 0, pass: false, miss: {} });
+      r.n = (r.n || 0) + 1; r.last = c; r.tot = n; r.best = Math.max(r.best || 0, c); if (passed) r.pass = true;
+      d.log.push({ st: stage, c, n, pass: !!passed, at: Date.parse(doneAt) || Date.now(), demo: 0, teach: 0, w: [], lab: {}, src: 'teacher' });
+      if (d.log.length > 150) d.log = d.log.slice(-150);
+      d.updated = Date.now();
+      await db.prepare(
+        `INSERT INTO progress_docs (student_id, unit, doc, updated) VALUES (?, ?, ?, ?)
+         ON CONFLICT(student_id, unit) DO UPDATE SET doc = excluded.doc, updated = excluded.updated`).bind(st.id, unit, JSON.stringify(d), d.updated).run();
+    }
+    accepted.push(cid);
+  }
+  return json({ accepted, rejected });
 }
